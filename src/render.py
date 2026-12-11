@@ -253,32 +253,42 @@ def render_workbench_views(output_dir: Optional[str] = None) -> None:
         ))
 
 
-    # 5. Drawers subsystem
-    from drawers import make_carcass, assemble_bays, CARCASS_HEIGHT, CARCASS_DEPTH
-    COLOR_PLYWOOD = (0.86, 0.76, 0.58)  # Baltic birch plywood
-    COLOR_SLIDE = (0.50, 0.55, 0.60)    # Zinc-plated steel slides
+    # 5. Drawers subsystem (Option B: 18 mm carcass + 6 mm dust shell + 12 mm drawers)
+    from drawers import (
+        make_carcass_structural,
+        make_carcass_dust_shell,
+        assemble_bay_parts,
+        CARCASS_HEIGHT,
+        CARCASS_DEPTH,
+    )
+    COLOR_PLYWOOD = (0.86, 0.76, 0.58)     # 18 mm Baltic birch carcass
+    COLOR_DUST_PLY = (0.76, 0.65, 0.48)    # 6 mm Baltic birch back & dust caps
+    COLOR_DRAWER_PLY = (0.91, 0.83, 0.67)  # 12 mm Baltic birch drawers & false fronts
+    COLOR_SLIDE = (0.50, 0.55, 0.60)       # Zinc-plated steel slides
 
-    # Determine carcass offset to fit nicely under workbench
-    # Z-center: between top of lower rail and bottom of upper rail
-    carcass_center_z = lower_rail_z + CARCASS_HEIGHT / 2
-    
-    # Y-center: front flush with back of front apron
+    # Z-center: flush between top of lower rail (240.9 mm) and bottom of upper rail (881.1 mm)
+    lower_rail_top = BOTTOM_APRON_ELEVATION + LUMBER_2X4_WIDTH
+    carcass_center_z = lower_rail_top + CARCASS_HEIGHT / 2.0
+
+    # Y-center: front of carcass flush with back of front apron
     front_apron_back = -TOP_DEPTH / 2 + LUMBER_2X4_THICKNESS
-    carcass_center_y = front_apron_back + CARCASS_DEPTH / 2
+    carcass_center_y = front_apron_back + CARCASS_DEPTH / 2.0
 
-    # Translate carcass
-    c = make_carcass().translate((0, carcass_center_y, carcass_center_z))
-    items.append((c, COLOR_PLYWOOD))
+    offset = (0, carcass_center_y, carcass_center_z)
+    items.append((make_carcass_structural().translate(offset), COLOR_PLYWOOD))
+    items.append((make_carcass_dust_shell().translate(offset), COLOR_DUST_PLY))
 
-    # To color the slides differently from the drawers, we would need them as separate parts.
-    # Since assemble_bays() returns a fused compound of drawers and slides, 
-    # we can color the whole thing as plywood for now, or just leave it. 
-    # Wait, let's just color it as plywood for simplicity, or modify assemble_bays to return lists?
-    # For now, color the whole bay compound as plywood.
-    b = assemble_bays().translate((0, carcass_center_y, carcass_center_z))
-    items.append((b, COLOR_PLYWOOD))
+    boxes_wp, fronts_wp, slides_wp = assemble_bay_parts(build_left=True, build_right=False)
+    for wp, color in (
+        (boxes_wp, COLOR_DRAWER_PLY),
+        (fronts_wp, COLOR_DRAWER_PLY),
+        (slides_wp, COLOR_SLIDE),
+    ):
+        val = wp.val()
+        if val is not None and len(val.Solids()) > 0:
+            items.append((wp.translate(offset), color))
 
-    # Render views
+    # Render views (Perspective + 3 Orthographic + Rear Perspective)
     render_shaded(
         items,
         os.path.join(output_dir, "workbench_shaded_iso.png"),
@@ -286,6 +296,15 @@ def render_workbench_views(output_dir: Optional[str] = None) -> None:
         focal_point=(0, 0, 520),
         view_up=(0, 0, 1),
         parallel_projection=False,
+    )
+    render_shaded(
+        items,
+        os.path.join(output_dir, "workbench_shaded_top.png"),
+        camera_pos=(0, 0, 3000),
+        focal_point=(0, 0, 506.5),
+        view_up=(0, 1, 0),
+        parallel_projection=True,
+        parallel_scale=680,
     )
     render_shaded(
         items,
@@ -304,6 +323,14 @@ def render_workbench_views(output_dir: Optional[str] = None) -> None:
         view_up=(0, 0, 1),
         parallel_projection=True,
         parallel_scale=620,
+    )
+    render_shaded(
+        items,
+        os.path.join(output_dir, "workbench_shaded_rear_iso.png"),
+        camera_pos=(-2100, 2500, 1700),
+        focal_point=(0, 0, 520),
+        view_up=(0, 0, 1),
+        parallel_projection=False,
     )
 
 if __name__ == "__main__":
